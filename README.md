@@ -81,7 +81,7 @@ You need Claude Code, Python 3.9 or later, and a Git host with branch protection
 | SecretID rotation commands | Run against a local Vault 2.1 in dev mode: count, compare, rotate and destroy. The Kubernetes parts were stand-ins |
 | Bot token commands | Run with stand-ins for `kubectl`, `vault` and `curl`. Never against a real Gitea from this copy |
 | The MCP test call | One real call to a running server, through a port-forward |
-| The workflow | Not run yet |
+| The workflow | [Passed on GitHub](https://github.com/aultt/claude-gitops-skills/actions/runs/53075320640) for the first release, `f79a8f2` (1 January 2027, UTC). It runs the tests and the Gitleaks scan |
 
 ## Run the tests
 
