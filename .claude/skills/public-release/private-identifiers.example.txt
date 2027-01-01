@@ -1,0 +1,33 @@
+# Example blocklist for check_identifiers.py. Every name here is made up.
+# Copy it to private-identifiers.txt, put in your own, and keep that file private: it lists exactly
+# what you want to hide. It is in .gitignore here; in your own repo, keep the repo private.
+#
+# One rule per line: LEVEL KIND REGEX (Python, case-insensitive; the regex may contain spaces).
+#   block   always wrong in public: fix it
+#   review  often harmless: read every hit, then fix it or keep it on purpose
+# Add a rule whenever a release turns up a new kind. Credentials do not belong here: use a secret scanner.
+
+# Who and where
+block  domain            \bhomelab-example\b
+block  operator          \bjdoe\b
+review email             \b[a-z0-9._%+-]+@(?!example\.|[a-z0-9.-]*\.(?:invalid|example|test)\b|users\.noreply\.github\.com\b)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b
+
+# Machines and network
+block  host              \b(?:node-example-\d+|nas-example)\b
+block  lan-address       \b192\.168\.(?!0\.0\b)\d{1,3}\.\d{1,3}\b
+block  mac-address       \b(?!aa:bb:cc|00:00:00|02:00:00)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b
+review private-address   \b(?:10\.(?!0\.0\.0\b)\d{1,3}|172\.(?!16\.0\.0\b)(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b
+
+# Cloud accounts
+block  azure-id          \b(?:99999999-aaaa)
+review guid              \b(?!00000000-|11111111-)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b
+review aws-arn-account   arn:aws[a-z-]*:[^:\s]*:[^:\s]*:(?!000000000000|123456789012|111122223333)\d{12}
+
+# Employer and customers
+block  employer          \bexample-employer\b
+review employer-wording  \bemployer\b|\bcustomer tenant\b
+
+# The private repository
+block  private-repo      \bexample-private-repo\b
+review vault-path        \bsecret/(?:data/)?[a-z]
+review issue-number      (?<![\w&])#\d{2,5}\b

@@ -1,0 +1,6 @@
+{
+  "remote": "<bot-remote>",
+  "protected_branches": ["main"],
+  "ssh_host": "<bot-ssh-host>",
+  "ssh_greeting": "<what ssh -T prints for the bot account>"
+}

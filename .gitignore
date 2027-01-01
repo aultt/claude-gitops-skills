@@ -1,0 +1,12 @@
+.claude/guard.json
+.claude/settings.local.json
+private-identifiers.txt
+.mcp.json
+.env
+.env.*
+kubeconfig*
+*.pem
+*.key
+__pycache__/
+*.pyc
+.DS_Store

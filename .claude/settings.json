@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__mcp-k8s__list_nodes",
+      "mcp__mcp-k8s__list_pods",
+      "mcp__mcp-k8s__list_events",
+      "mcp__mcp-k8s__get_workload_health",
+      "mcp__mcp-argocd__list_apps",
+      "mcp__mcp-argocd__get_app",
+      "mcp__mcp-prometheus__list_alerts",
+      "mcp__mcp-vault__seal_status"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_bash.py\"",
+            "timeout": 30,
+            "statusMessage": "Checking push and live-change rules"
+          }
+        ]
+      }
+    ]
+  }
+}
