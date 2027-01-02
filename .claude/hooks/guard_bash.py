@@ -19,7 +19,8 @@ Turns push and live-change rules into checks that Claude Code runs before each c
 
 It reads a command the way the shell does: comments, line continuations,
 redirections, `$(...)`, backticks, heredocs, `if`/`{`/`!`, wrappers such as
-`timeout` or `xargs`, and scripts given to `bash -c` or `eval`. It cannot see
+`timeout` or `xargs`, and scripts given to `bash -c` or `eval`. After a command it
+does not know, such as `parallel`, it still looks for a mutating kubectl. It cannot see
 what a variable holds, what another program or script file runs, or a Git alias.
 
 Everything else gets no opinion and goes through the normal permission flow.
@@ -49,7 +50,9 @@ SHELL_OPTS_WITH_VALUE = {'--rcfile', '--init-file'}
 # Commands that run the rest of their arguments: the options that take a value, and how
 # many words of their own come before the command (timeout DURATION, flock FILE).
 WRAPPERS = {
-    'sudo': ({'-u', '-g', '-h', '-p', '-C', '-D', '-R', '-r', '-t', '-T', '-U'}, 0),
+    'sudo': ({'-u', '-g', '-h', '-p', '-C', '-D', '-R', '-r', '-t', '-T', '-U', '--user', '--group',
+              '--host', '--prompt', '--close-from', '--chdir', '--chroot', '--role', '--type',
+              '--command-timeout', '--other-user'}, 0),
     'doas': ({'-u', '-C'}, 0),
     'env': ({'-u', '-C', '-P', '--unset', '--chdir'}, 0),
     'command': (set(), 0), 'builtin': (set(), 0), 'nohup': (set(), 0), 'setsid': (set(), 0),
@@ -66,6 +69,9 @@ WRAPPERS = {
     'xargs': ({'-I', '-J', '-R', '-S', '-n', '-P', '-L', '-d', '-a', '-E', '-s', '--max-args',
                '--max-procs', '--max-lines', '--delimiter', '--arg-file', '--max-chars'}, 0),
 }
+# Commands that only print or search their arguments, so `echo kubectl delete` runs nothing.
+NOT_WRAPPERS = {'echo', 'printf', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'man', 'which', 'type',
+                'whereis', 'whatis', 'apropos', 'tldr'}
 FIND_EXEC = {'-exec', '-execdir', '-ok', '-okdir'}
 MAX_DEPTH = 8
 
@@ -333,6 +339,34 @@ def skip_options(words, with_value):
     return i
 
 
+def env_split_string(args):
+    """The `env` arguments with -S/--split-string split into words, or None without that option."""
+    i = 0
+    while i < len(args) and args[i].startswith('-') and args[i] != '--':
+        word, value, used = args[i], None, 1
+        if word.startswith('--split-string='):
+            value = word.split('=', 1)[1]
+        elif word == '--split-string':
+            value, used = ''.join(args[i + 1:i + 2]), 2
+        elif word in ('--unset', '--chdir'):
+            used = 2
+        elif not word.startswith('--'):
+            for at, flag in enumerate(word[1:], 2):
+                if flag in 'SuCP':  # the value is the rest of this word, or the next word
+                    used = 1 if word[at:] else 2
+                    if flag == 'S':
+                        value = word[at:] or ''.join(args[i + 1:i + 2])
+                    break
+        if value is not None:
+            try:
+                split = shlex.split(value)
+            except ValueError:
+                split = value.split()
+            return split + args[i + used:]
+        i += used
+    return None
+
+
 def strip_prefixes(words):
     """(command words, whether xargs adds more) without keywords, VAR=value and wrappers."""
     from_stdin = False
@@ -343,9 +377,11 @@ def strip_prefixes(words):
         elif tool in WRAPPERS:
             with_value, own_words = WRAPPERS[tool]
             rest = words[1:]
-            if tool == 'env' and rest and rest[0] in ('-S', '--split-string'):
-                words = ' '.join(rest[1:]).split()
-                continue
+            if tool == 'env':
+                split = env_split_string(rest)
+                if split is not None:
+                    words = ['env', *split]
+                    continue
             if tool == 'flock' and '-c' in rest:
                 words = ['sh', *rest[rest.index('-c'):]]
                 continue
@@ -610,6 +646,11 @@ def check_segment(words, strings, state, verdicts, depth):
         check_nested(words, VAULT_MUTATING, VAULT_OPTS_WITH_VALUE, 'vault', verdicts)
     elif tool == 'argocd':
         check_nested(words, ARGOCD_MUTATING, ARGOCD_OPTS_WITH_VALUE, 'argocd', verdicts)
+    elif tool not in NOT_WRAPPERS:  # perhaps a wrapper that WRAPPERS does not list
+        for i, word in enumerate(words[1:], 1):
+            if os.path.basename(word) == 'kubectl':
+                check_kubectl(words[i:], verdicts)
+                break
 
 
 def reads_script_from_stdin(line):

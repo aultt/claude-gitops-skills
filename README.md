@@ -47,8 +47,8 @@ You need Claude Code, Python 3.9 or later, and a Git host with branch protection
    ```
 
    Then add the remote: `git remote add bot ssh://git@git-bot/my-org/gitops.git`.
-3. **Copy `.claude/`** into your GitOps repo. If you already have a `.claude/settings.json`, add the hook to it instead of
-   replacing it.
+3. **Copy `.claude/`** into your GitOps repo. If you already have a `.claude/settings.json`, add the hook and the two
+   `ask` rules to it instead of replacing it.
 4. **Fill in the hook's settings:** copy `.claude/guard.example.json` to `.claude/guard.json`. Until that is done, the hook
    refuses every push. Commit the file in your own repo, so that worktrees have it too.
 5. **Fill in the placeholders.** The skills say `<bot>` or `<git-url>`. Define each one once in your `CLAUDE.md`, starting
@@ -63,6 +63,8 @@ You need Claude Code, Python 3.9 or later, and a Git host with branch protection
 | Do not assume | Because |
 |---|---|
 | The hook stops a determined agent | It reads the command's text. A script, `python3 -c`, `make` or a Git alias hides what really runs |
+| Every wrapper is known | The hook unwraps a fixed list, such as `timeout`, `env` and `sudo`. After an unknown one it looks only for `kubectl` |
+| A prompt is a limit | Claude's shell uses your kubeconfig. If that can delete, so can Claude once a command gets past the checks. Give it a read-only identity |
 | The hook sees everything Claude does | It runs for the Bash tool only. MCP tools and file edits do not pass through it, and an edit could change the hook itself |
 | `kubectl exec` is checked | It is not judged, because reads need it too. Anything can run inside the pod |
 | A force push is refused | Only protected branches are. A force push to a feature branch passes |
@@ -74,7 +76,7 @@ You need Claude Code, Python 3.9 or later, and a Git host with branch protection
 
 | Check | Result |
 |---|---|
-| The hook, this copy | Tests pass offline on Python 3.9 and 3.14, on macOS. In a live Claude Code session it refused a push because `guard.json` was missing (December 2026). The identity check has not been run live from this copy |
+| The hook, this copy | Tests pass offline on Python 3.9 and 3.14, on macOS. In a live Claude Code session it refused a push because `guard.json` was missing (December 2026). The wrapper fixes and the two ask rules came later (January 2027): the fixes are tested offline only, the ask rules not at all in a live session. The identity check has not been run live from this copy |
 | The hook, earlier private version | Refused a push in a live Claude Code session (December 2026) |
 | The skills, earlier private versions | Written from real work on the author's cluster in late 2026. Which ones were followed from start to finish was not recorded |
 | The skills, this copy | Tests check their format, links and placeholders. `gitops-health-triage`, `argocd-sync-trap-triage` and `gitea-ci-diagnosis` were each tried once against the author's cluster (December 2026). The other eight have not been run from this copy |

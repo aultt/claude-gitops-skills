@@ -9,6 +9,10 @@
       "mcp__mcp-argocd__get_app",
       "mcp__mcp-prometheus__list_alerts",
       "mcp__mcp-vault__seal_status"
+    ],
+    "ask": [
+      "Bash(kubectl delete *)",
+      "Bash(kubectl * delete *)"
     ]
   },
   "hooks": {

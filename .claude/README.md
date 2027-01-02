@@ -2,6 +2,7 @@
 
 [`hooks/guard_bash.py`](hooks/guard_bash.py) runs before every Bash command that Claude Code wants to run.
 [`settings.json`](settings.json) registers it, and also allows eight read-only MCP tools without a question, as an example.
+It also holds two [ask rules](#ask-rules-behind-the-hook) for `kubectl delete`.
 
 ## What it decides
 
@@ -22,8 +23,24 @@ It reads a command the way the shell does: chained commands, `cd`, `git -C`, a `
 and `{`, wrappers such as `timeout`, `sudo` and `xargs`, `$(...)`, `bash -c`, `eval`, comments and redirections. Text in a
 heredoc counts only when a shell runs it, so a commit message that mentions a push is fine.
 
-**It cannot see** what a variable holds (it asks), what a script or another program runs (`python3 -c`, `make`), text piped
-into a shell (`echo … | bash`), or a Git alias. It does not judge `kubectl exec` or a force push to a feature branch.
+Wrappers come from a list, `WRAPPERS` in the script. After a command that is not on it, such as `parallel`, `strace` or `k3s`,
+the hook still asks when a `kubectl` command that changes something follows as separate words. `git push`, `helm`, `vault` and
+`argocd` get no such fallback: add your own wrappers to the list.
+
+**It cannot see** what a variable holds (for the branch of a push, it asks), what a script or another program runs (`python3 -c`, `make`), text piped
+into a shell (`echo … | bash`), a quoted remote command (`ssh host 'kubectl delete …'`), a program name in a variable
+(`$K delete`), or a Git alias. It does not judge `kubectl exec` or a force push to a feature branch.
+
+## Ask rules behind the hook
+
+`settings.json` has two permission rules, `Bash(kubectl delete *)` and `Bash(kubectl * delete *)`. The second is for options
+before the verb, as in `kubectl -n prod delete`. Claude Code checks them itself, so they should still prompt if the hook does
+not run. They come from the [Claude Code documentation](https://code.claude.com/docs/en/permissions) and have not been tried
+on their own in a live session.
+
+- They see through `timeout`, `time`, `nice`, `nohup` and `stdbuf`, but not `sh -c '…'`, which the hook does read.
+- `*` matches any text, so a harmless command with the separate word `delete` can prompt too.
+- They cover `kubectl delete` only. Add rules for other commands you care about, such as `kubectl drain` or `helm uninstall`.
 
 ## Settings
 

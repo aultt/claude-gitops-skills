@@ -284,6 +284,39 @@ class LiveChangeTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.decision(command), 'ask')
 
+    def test_every_wrapper_around_kubectl_asks(self):
+        delete = 'kubectl delete pod x'
+        for prefix in ('timeout 60', 'timeout -k 5 60', 'env', 'env A=1', 'env -i A=1', 'env -u A',
+                       'nice', 'nice -n 10', 'nice -10', 'nohup', 'time', 'stdbuf -oL', 'sudo',
+                       'sudo -u root', 'sudo --user root', 'sudo --user=root', 'xargs', 'xargs -n1',
+                       'env A=1 nice -n 5 timeout 60'):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(self.decision(f'{prefix} {delete}'), 'ask')
+                self.assertIsNone(self.decision(f'{prefix} kubectl get pods'))
+        for command in (f"sh -c '{delete}'", f"bash -lc '{delete}'", f"timeout 9 sh -c '{delete}'",
+                        "xargs -I{} sh -c 'kubectl delete pod {}'"):
+            with self.subTest(command=command):
+                self.assertEqual(self.decision(command), 'ask')
+
+    def test_env_split_string_in_every_spelling(self):
+        for option in ("-S '%s'", "-S'%s'", "-i -S '%s'", "-iS '%s'", "-u A -S '%s'",
+                       "--split-string '%s'", "--split-string='%s'", "-S 'A=1 %s'", "-S '-i %s'"):
+            with self.subTest(option=option):
+                self.assertEqual(self.decision('env ' + option % 'kubectl delete pod x'), 'ask')
+                self.assertEqual(self.decision('env ' + option % 'git push bot main'), 'deny')
+                self.assertIsNone(self.decision('env ' + option % 'kubectl get pods'))
+
+    def test_an_unknown_wrapper_does_not_hide_kubectl(self):
+        for wrapper in ('parallel', 'strace -f', 'chronic', 'arch -arm64', 'k3s', 'ssh node1',
+                        'busybox timeout 60', 'script -q /dev/null'):
+            with self.subTest(wrapper=wrapper):
+                self.assertEqual(self.decision(f'{wrapper} kubectl -n x delete pod y'), 'ask')
+                self.assertIsNone(self.decision(f'{wrapper} kubectl -n x get pod y'))
+        for command in ('echo kubectl delete pod x', 'grep -rn kubectl delete docs',
+                        'which kubectl', 'brew install kubectl'):
+            with self.subTest(command=command):
+                self.assertIsNone(self.decision(command))
+
     def test_unparseable_live_change_asks(self):
         self.assertEqual(self.decision('kubectl delete pod x\necho "unclosed'), 'ask')
         self.assertIsNone(self.decision('kubectl get pods\necho "unclosed'))
@@ -354,6 +387,11 @@ class ProtocolTests(unittest.TestCase):
         entries = settings['hooks']['PreToolUse']
         commands = [h['command'] for e in entries if e.get('matcher') == 'Bash' for h in e['hooks']]
         self.assertTrue(any('.claude/hooks/guard_bash.py' in c for c in commands), commands)
+
+    def test_ask_rules_back_up_the_hook(self):
+        settings = json.loads((ROOT / '.claude/settings.json').read_text())
+        for rule in ('Bash(kubectl delete *)', 'Bash(kubectl * delete *)'):
+            self.assertIn(rule, settings['permissions']['ask'])
 
 
 if __name__ == '__main__':
